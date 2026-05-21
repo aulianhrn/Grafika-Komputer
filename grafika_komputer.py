@@ -269,29 +269,64 @@ class Shape:
             self.tlog.log_shear(shx, shy)
         self.draw()
 
+    def _bbox(self):
+        xs = [x for x, _ in self.points]
+        ys = [y for _, y in self.points]
+        return min(xs), min(ys), max(xs), max(ys)
+
+    def _clear_mirror_axis(self):
+        self.canvas.delete("mirror_axis")
+
+    def _draw_mirror_axis(self, orientation, axis_pos):
+        self._clear_mirror_axis()
+        w = self.canvas.winfo_width() or 1
+        h = self.canvas.winfo_height() or 1
+        color = C["selected"]
+        if orientation == "horizontal":
+            self.canvas.create_line(0, axis_pos, w, axis_pos,
+                                    fill=color, dash=(6, 4), width=3,
+                                    tags="mirror_axis")
+        else:
+            self.canvas.create_line(axis_pos, 0, axis_pos, h,
+                                    fill=color, dash=(6, 4), width=3,
+                                    tags="mirror_axis")
+        self.canvas.after(900, self._clear_mirror_axis)
+
     def reflect_x(self, log=True):
         """
-        Refleksi terhadap sumbu X lokal (centroid):
-          x' = x,  y' = 2·yc - y   (ekivalen y' = -y terhadap centroid)
-        Materi 09 - Transformasi Lain, slide 4
+        Refleksi terhadap garis maya horizontal pada tepi objek.
+        Untuk membuat efek pencerminan terlihat, garis maya dipasang pada
+        tepi objek yang berada di sebelah tengah canvas:
+          - jika objek berada di bagian atas, gunakan tepi bawah (max_y)
+          - jika objek berada di bagian bawah, gunakan tepi atas (min_y)
         """
+        min_x, min_y, max_x, max_y = self._bbox()
         _, yc = self.get_center()
-        self.points = [(x, 2*yc - y) for x, y in self.points]
+        canvas_h = self.canvas.winfo_height() or 1
+        axis_y = max_y if yc <= canvas_h / 2 else min_y
+        self.points = [(x, 2 * axis_y - y) for x, y in self.points]
         if log:
             self.tlog.log_reflect("X")
         self.draw()
+        self._draw_mirror_axis("horizontal", axis_y)
 
     def reflect_y(self, log=True):
         """
-        Refleksi terhadap sumbu Y lokal (centroid):
-          x' = 2·xc - x,  y' = y   (ekivalen x' = -x terhadap centroid)
-        Materi 09 - Transformasi Lain, slide 6
+        Refleksi terhadap garis maya vertikal pada tepi objek.
+        Untuk membuat efek pencerminan terlihat, garis maya dipasang pada
+        tepi objek yang berada di sebelah tengah canvas:
+          - jika objek berada di sisi kiri, gunakan tepi kanan (max_x)
+          - jika objek berada di sisi kanan, gunakan tepi kiri (min_x)
         """
+        min_x, min_y, max_x, max_y = self._bbox()
         xc, _ = self.get_center()
-        self.points = [(2*xc - x, y) for x, y in self.points]
+        canvas_w = self.canvas.winfo_width() or 1
+        axis_x = max_x if xc <= canvas_w / 2 else min_x
+        self.points = [(2 * axis_x - x, y) for x, y in self.points]
         if log:
             self.tlog.log_reflect("Y")
         self.draw()
+        self._draw_mirror_axis("vertical", axis_x)
 
     def change_color(self, color):
         self.color = color
@@ -315,6 +350,8 @@ class GraphicsApp:
         self.drag_data      = {"x": 0, "y": 0, "active": False}
         self.undo_stack     = []
         self.redo_stack     = []
+        self._active_tab    = None
+        self._cartesian_tag = "cartesian_overlay"
 
         self._build_ui()
         self._bind_keys()
@@ -560,6 +597,7 @@ class GraphicsApp:
         self.canvas.bind("<Button-1>",        self._on_click)
         self.canvas.bind("<B1-Motion>",       self._on_drag)
         self.canvas.bind("<ButtonRelease-1>", self._on_release)
+        self.canvas.bind("<Configure>",       self._on_canvas_resize)
 
         self._build_right_panel(frame)
 
@@ -786,6 +824,11 @@ class GraphicsApp:
             b.config(bg=C["border"], fg=C["muted"])
         self._tab_frames[key].pack(fill=tk.X)
         self._tab_btns[key].config(bg=C["accent"], fg=C["white"])
+        self._active_tab = key
+        if key == "reflect":
+            self._draw_cartesian_overlay()
+        else:
+            self._clear_cartesian_overlay()
 
     # ─── TAB TRANSLATE ───────────────────────
 
@@ -1140,6 +1183,47 @@ class GraphicsApp:
                   font=("Segoe UI", 10, "bold"),
                   bd=0, cursor="hand2", pady=8
                   ).pack(fill=tk.X, padx=14, pady=6)
+
+    def _on_canvas_resize(self, event):
+        if self._active_tab == "reflect":
+            self._draw_cartesian_overlay()
+
+    def _draw_cartesian_overlay(self):
+        self._clear_cartesian_overlay()
+        w = self.canvas.winfo_width() or 1
+        h = self.canvas.winfo_height() or 1
+        cx, cy = w // 2, h // 2
+
+        self.canvas.create_line(0, cy, w, cy,
+                                fill="#334155", dash=(4, 4),
+                                width=2, tags=self._cartesian_tag)
+        self.canvas.create_line(cx, 0, cx, h,
+                                fill="#334155", dash=(4, 4),
+                                width=2, tags=self._cartesian_tag)
+        self.canvas.create_oval(cx-4, cy-4, cx+4, cy+4,
+                                outline="#f8fafc", width=2,
+                                tags=self._cartesian_tag)
+        self.canvas.create_text(cx+28, cy+14,
+                                text="(0,0)", fill="#f8fafc",
+                                font=FONT_MONO, tags=self._cartesian_tag)
+        self.canvas.create_text(w-30, cy-12,
+                                text="X", fill="#f8fafc",
+                                font=FONT_SMALL, tags=self._cartesian_tag)
+        self.canvas.create_text(cx+12, 14,
+                                text="Y", fill="#f8fafc",
+                                font=FONT_SMALL, tags=self._cartesian_tag)
+        self.canvas.create_text(10, cy-14,
+                                text="-X", fill="#94a3b8",
+                                anchor="w", font=FONT_SMALL,
+                                tags=self._cartesian_tag)
+        self.canvas.create_text(cx-10, 10,
+                                text="+Y", fill="#94a3b8",
+                                anchor="e", font=FONT_SMALL,
+                                tags=self._cartesian_tag)
+        self.canvas.tag_lower(self._cartesian_tag)
+
+    def _clear_cartesian_overlay(self):
+        self.canvas.delete(self._cartesian_tag)
 
     def _entry_pair(self, parent, la, va, lb, vb):
         for lbl, var in [(la, va), (lb, vb)]:
