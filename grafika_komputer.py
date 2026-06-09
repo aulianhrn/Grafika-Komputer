@@ -272,6 +272,32 @@ class Shape:
         if log:
             self.tlog.log_shear(shx, shy)
         self.draw()
+        
+        # relatif sumbu x dan y
+        # # 1. Dapatkan batas kotak objek (Bounding Box)
+        # min_x, min_y, max_x, max_y = self._bbox()
+        
+        # # 2. Tentukan garis referensi (titik diam):
+        # ref_x = min_x  # Garis kiri diam saat Shear Y
+        # ref_y = max_y  # Garis bawah diam saat Shear X
+        
+        # new_pts = []
+        # for x, y in self.points:
+        #     # 3. Hitung jarak titik saat ini ke garis referensi
+        #     dx = x - ref_x
+        #     dy = y - ref_y
+            
+        #     # 4. Terapkan rumus shear (dikurang agar tetap kompensasi Y-Down)
+        #     nx = dx - shx * dy   
+        #     ny = dy - shy * dx   
+            
+        #     # 5. Tambahkan hasil kembali ke titik referensinya
+        #     new_pts.append((ref_x + nx, ref_y + ny))
+            
+        # self.points = new_pts
+        # if log:
+        #     self.tlog.log_shear(shx, shy)
+        # self.draw()
 
     def _bbox(self):
         xs = [x for x, _ in self.points]
