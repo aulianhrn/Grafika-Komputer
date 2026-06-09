@@ -263,8 +263,10 @@ class Shape:
         new_pts = []
         for x, y in self.points:
             dx, dy = x - xc, y - yc
-            nx = dx + shx * dy   # x' = x + shx·y
-            ny = dy + shy * dx   # y' = y + shy·x
+            # Dikurangi (-) alih-alih ditambah (+) untuk mengompensasi
+            # sumbu Y canvas yang terbalik (ke bawah positif).
+            nx = dx - shx * dy   # shx positif condong ke kanan
+            ny = dy - shy * dx   # shy positif condong ke atas
             new_pts.append((xc + nx, yc + ny))
         self.points = new_pts
         if log:
@@ -1000,7 +1002,7 @@ class GraphicsApp:
                  fg=C["muted"], font=FONT_SMALL).pack(pady=(2, 2))
         r1 = tk.Frame(f, bg=C["card"])
         r1.pack()
-        for deg, lbl in [(-180,"180°"), (-90,"90°"), (-45,"45°"), (-15,"15°")]:
+        for deg, lbl in [(-180,"-180°"), (-90,"-90°"), (-45,"-45°"), (-15,"-15°")]:
             tk.Button(r1, text=lbl, bg=C["red"], fg=C["white"],
                       bd=0, cursor="hand2", font=FONT_LABEL, padx=8, pady=5,
                       command=lambda d=deg: self._rot_q(d)
